@@ -1,0 +1,15 @@
+name: BierCrates
+version: 1.0
+main: de.biercrates.BierCrates
+api-version: 1.21
+author: RicoDessau
+
+commands:
+  crates:
+    description: Verwaltet Crates und Items
+    usage: /crates setup | /crates key
+    permission: biercrates.admin
+  cblock:
+    description: Wählt einen Block als Crate aus
+    usage: /cblock
+    permission: biercrates.admin
