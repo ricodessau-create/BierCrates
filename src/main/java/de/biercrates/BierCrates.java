@@ -32,14 +32,13 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
 
     private File cratesFile;
     private FileConfiguration cratesConfig;
-    
+
     private Set<UUID> selectingBlock = new HashSet<>();
     private Map<UUID, Integer> editingStar = new HashMap<>();
     private Set<UUID> openingCrates = new HashSet<>();
 
-    // Wahrscheinlichkeiten für die Sternen-Kategorien (Index 0 = 1 Stern)
     private double[] starChances = {50.0, 25.0, 15.0, 7.0, 3.0};
-    
+
     private String wandName = ChatColor.LIGHT_PURPLE + "Crate Zauberstab";
     private String mainTitle = ChatColor.DARK_AQUA + "BierCrates Setup";
     private String editTitle = ChatColor.DARK_AQUA + "Editiere ";
@@ -72,7 +71,7 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
     private void saveCrates() {
         try { cratesConfig.save(cratesFile); } catch (IOException e) { e.printStackTrace(); }
     }
-    
+
     private void loadChances() {
         for (int i = 0; i < 5; i++) {
             starChances[i] = cratesConfig.getDouble("chances." + (i + 1), starChances[i]);
@@ -86,7 +85,7 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
             if (!(sender instanceof Player)) return true;
             Player p = (Player) sender;
             if (!p.hasPermission("biercrates.admin")) { p.sendMessage(ChatColor.RED + "Keine Rechte."); return true; }
-            
+
             ItemStack wand = new ItemStack(Material.BLAZE_ROD);
             ItemMeta meta = wand.getItemMeta();
             meta.setDisplayName(wandName);
@@ -94,7 +93,7 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
             lore.add(ChatColor.GRAY + "Rechtsklick auf einen Block");
             meta.setLore(lore);
             wand.setItemMeta(meta);
-            
+
             p.getInventory().addItem(wand);
             p.sendMessage(ChatColor.GREEN + "Du hast den Crate-Zauberstab erhalten.");
             return true;
@@ -147,7 +146,7 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
                 e.setCancelled(true);
                 Location loc = e.getClickedBlock().getLocation();
                 String locStr = locationToString(loc);
-                
+
                 if (cratesConfig.contains("locations." + locStr)) {
                     cratesConfig.set("locations." + locStr, null);
                     saveCrates();
@@ -167,9 +166,9 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
             String locStr = locationToString(e.getClickedBlock().getLocation());
             if (cratesConfig.contains("locations." + locStr)) {
                 e.setCancelled(true);
-                
+
                 if (openingCrates.contains(p.getUniqueId())) return;
-                
+
                 if (getKeys(p.getUniqueId()) <= 0) {
                     p.sendMessage(ChatColor.RED + "Du hast keine Crate-Keys! Kaufe sie im /shop.");
                     p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
@@ -191,7 +190,7 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
             ItemMeta meta = star.getItemMeta();
             meta.setDisplayName(ChatColor.YELLOW + "" + i + " Sterne Crates");
             List<String> lore = new ArrayList<>();
-            lore.add(ChatColor.GRAY + "Chance: " + ChatColor.WHITE + (int)starChances[i-1] + "%");
+            lore.add(ChatColor.GRAY + "Chance: " + ChatColor.WHITE + (int) starChances[i - 1] + "%");
             lore.add("");
             lore.add(ChatColor.AQUA + "Klicken zum Bearbeiten");
             meta.setLore(lore);
@@ -210,7 +209,9 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
             }
         }
         ItemStack save = new ItemStack(Material.LIME_CONCRETE);
-        ItemMeta m = save.getItemMeta(); m.setDisplayName(ChatColor.GREEN + "Speichern"); save.setItemMeta(m);
+        ItemMeta m = save.getItemMeta();
+        m.setDisplayName(ChatColor.GREEN + "Speichern");
+        save.setItemMeta(m);
         inv.setItem(40, save);
         p.openInventory(inv);
     }
@@ -230,15 +231,24 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
             }
         }
         else if (title.startsWith(editTitle)) {
+            // Speichern-Button
             if (e.getRawSlot() == 40) {
                 e.setCancelled(true);
-                int star = getStarFromTitle(title);
+                int star = getStarFromTitle(title); // FIX: korrektes Parsen
+                if (star == -1) {
+                    p.sendMessage(ChatColor.RED + "Fehler: Stern-Kategorie konnte nicht erkannt werden.");
+                    return;
+                }
                 saveCurrentInventory(p, star);
                 p.closeInventory();
                 editingStar.remove(p.getUniqueId());
                 return;
             }
-            if (e.getRawSlot() < 36) return; 
+            // Slots 0-35: Items einlegen erlaubt
+            if (e.getRawSlot() < 36) return;
+            // Spieler-Inventar (Slot 45+): Shift-Klick ins GUI erlauben
+            if (e.getRawSlot() >= 45) return;
+            // Alles andere sperren (Slots 36-44, außer dem bereits behandelten Slot 40)
             e.setCancelled(true);
         }
         else if (title.equals(rouletteTitle)) {
@@ -262,41 +272,38 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
     private void startRoulette(Player p) {
         openingCrates.add(p.getUniqueId());
         Inventory inv = Bukkit.createInventory(null, 27, rouletteTitle);
-        
-        // GUI Setup
+
         ItemStack glass = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = glass.getItemMeta(); meta.setDisplayName(" "); glass.setItemMeta(meta);
+        ItemMeta meta = glass.getItemMeta();
+        meta.setDisplayName(" ");
+        glass.setItemMeta(meta);
         for (int i = 0; i < 27; i++) inv.setItem(i, glass);
-        
+
         ItemStack marker = new ItemStack(Material.RED_STAINED_GLASS_PANE);
         ItemMeta markerMeta = marker.getItemMeta();
         markerMeta.setDisplayName(ChatColor.RED + "⬇ GEWINN ⬇");
         marker.setItemMeta(markerMeta);
         inv.setItem(4, marker);
-        
+
         p.openInventory(inv);
-        
-        // 1. Pool aller Items erstellen & Gewichtetes Item auswählen
+
         List<ItemStack> allItems = new ArrayList<>();
-        List<ItemStack> weightedPool = new ArrayList<>(); // Pool für die Auswahl
-        
+        List<ItemStack> weightedPool = new ArrayList<>();
+
         for (int s = 1; s <= 5; s++) {
             List<?> items = cratesConfig.getList("rewards." + s);
             if (items == null) continue;
-            
-            double chance = starChances[s-1]; // Chance der Kategorie
-            
+
+            double chance = starChances[s - 1];
+
             for (Object o : items) {
                 if (o instanceof ItemStack) {
-                    ItemStack item = (ItemStack) o;
-                    allItems.add(item); // Für visuelle Anzeige
-                    
-                    // Gewicht berechnen: Chance / Anzahl Items im Stern
-                    // Wir multiplizieren mit 100 um schöne Zahlen zu haben (z.B. 50 / 5 = 10)
-                    // Wir fügen das Item so oft zum Pool hinzu, wie das Gewicht es sagt (gerundet)
+                    ItemStack it = (ItemStack) o;
+                    allItems.add(it);
+
                     int weight = (int) Math.max(1, (chance * 100) / items.size());
                     for (int w = 0; w < weight; w++) {
-                        weightedPool.add(item);
+                        weightedPool.add(it);
                     }
                 }
             }
@@ -305,76 +312,62 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
         if (allItems.isEmpty()) allItems.add(new ItemStack(Material.BARRIER));
         if (weightedPool.isEmpty()) weightedPool.add(new ItemStack(Material.BARRIER));
 
-        Collections.shuffle(allItems); // Visuelle Mischung
-        Collections.shuffle(weightedPool); // Auswahl Mischung
-        
-        // Das Item, das GEWINNEN wird (basierend auf Wahrscheinlichkeit)
+        Collections.shuffle(allItems);
+        Collections.shuffle(weightedPool);
+
         ItemStack winningItem = weightedPool.get(new Random().nextInt(weightedPool.size()));
-        
-        // 2. Animation starten
+
         new BukkitRunnable() {
             int ticks = 0;
-            int speed = 2; // Wie schnell gemoved wird
+            int speed = 2;
             int totalDuration = 60 + new Random().nextInt(40);
-            boolean hasSlidInWinner = false;
-            
+
             @Override
             public void run() {
-                // Beenden
-                if (ticks >= totalDuration + 10) { // Etwas länger anzeigen
+                if (ticks >= totalDuration + 10) {
                     p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
-                    String name = winningItem.hasItemMeta() && winningItem.getItemMeta().hasDisplayName() ? 
-                                  winningItem.getItemMeta().getDisplayName() : 
-                                  winningItem.getType().name();
+                    String name = winningItem.hasItemMeta() && winningItem.getItemMeta().hasDisplayName()
+                            ? winningItem.getItemMeta().getDisplayName()
+                            : winningItem.getType().name();
                     p.sendMessage(ChatColor.GOLD + "Du hast gewonnen: " + ChatColor.YELLOW + name);
                     p.getInventory().addItem(winningItem.clone());
                     openingCrates.remove(p.getUniqueId());
-                    
-                    // Inv schließen nach 2 sek
+
                     Bukkit.getScheduler().runTaskLater(BierCrates.this, () -> {
                         if (p.getOpenInventory().getTitle().equals(rouletteTitle)) p.closeInventory();
                     }, 40L);
-                    
+
                     cancel();
                     return;
                 }
 
                 ticks++;
-                
-                // Verlangsamung
+
                 if (ticks > totalDuration - 20) speed = 4;
                 if (ticks > totalDuration - 10) speed = 6;
                 if (ticks > totalDuration - 5) speed = 8;
-                
+
                 if (ticks % speed == 0) {
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 1.0f);
-                    
-                    // Verschieben
-                    ItemStack i1 = inv.getItem(11); ItemStack i2 = inv.getItem(12); 
-                    ItemStack i3 = inv.getItem(13); ItemStack i4 = inv.getItem(14); 
+
+                    ItemStack i1 = inv.getItem(11); ItemStack i2 = inv.getItem(12);
+                    ItemStack i3 = inv.getItem(13); ItemStack i4 = inv.getItem(14);
                     ItemStack i5 = inv.getItem(15);
-                    
+
                     inv.setItem(10, i1); inv.setItem(11, i2); inv.setItem(12, i3);
-                    inv.setItem(13, i4); // Gewinn Slot
+                    inv.setItem(13, i4);
                     inv.setItem(14, i5);
-                    
+
                     ItemStack nextItem;
-                    
-                    // Logik: Kurz vor Ende das Winning-Item "einschleusen"
-                    // Wenn wir kurz vor dem Ende sind, wollen wir, dass das winningItem in den Slot 15 rutscht,
-                    // damit es im nächsten Schritt in 14 und dann in 13 (Gewinn) landet.
-                    // Slot 15 -> 14 -> 13.
-                    // Wir müssen es setzen, wenn ticks == totalDuration - 2 Schritte.
-                    
+
                     if (ticks == totalDuration - (speed * 2)) {
-                        nextItem = winningItem; 
+                        nextItem = winningItem;
                     } else if (ticks > totalDuration) {
-                        nextItem = winningItem; // Stay on winner
+                        nextItem = winningItem;
                     } else {
-                        // Zufälliges Item für die Show
                         nextItem = allItems.get(new Random().nextInt(allItems.size()));
                     }
-                    
+
                     inv.setItem(15, nextItem);
                 }
             }
@@ -395,8 +388,15 @@ public class BierCrates extends JavaPlugin implements Listener, CommandExecutor 
     private String locationToString(Location loc) {
         return loc.getWorld().getName() + ";" + loc.getBlockX() + ";" + loc.getBlockY() + ";" + loc.getBlockZ();
     }
-    
+
+    // FIX: Farb-Codes entfernen vor dem Parsen, damit der Index stimmt
     private int getStarFromTitle(String title) {
-        try { return Integer.parseInt(title.split(" ")[1]); } catch (Exception e) { return -1; }
+        try {
+            String stripped = ChatColor.stripColor(title).trim(); // z.B. "Editiere 3 Sterne"
+            String[] parts = stripped.split(" ");
+            return Integer.parseInt(parts[1]);
+        } catch (Exception e) {
+            return -1;
+        }
     }
 }
